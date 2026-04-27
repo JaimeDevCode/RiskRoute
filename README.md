@@ -132,7 +132,18 @@ All tuneable parameters live in [`src/config.py`](src/config.py):
 | `SEARCH_RADIUS_M` | `25.0` | Max distance (m) from a track point to an OSM way to count as a match |
 | `BBOX_BUFFER_DEGREES` | `0.005` | ~500 m margin added around the route bounding box in the OSM query |
 | `OVERPASS_TIMEOUT_S` | `60` | Server-side query timeout declared in the Overpass QL request |
-| `OVERPASS_MIRRORS` | *(3 URLs)* | Ordered list of Overpass API endpoints to try |
+| `OVERPASS_MIRRORS` | *(4 URLs)* | Ordered list of Overpass API endpoints to try in sequence |
+
+The default mirror order:
+
+| # | Host | Operator |
+|---|------|----------|
+| 1 | `overpass-api.de` | FOSSGIS e.V. — primary server |
+| 2 | `overpass.kumi.systems` | Private.coffee (kumi) |
+| 3 | `overpass.private.coffee` | Private.coffee |
+| 4 | `overpass.openstreetmap.ru` | openstreetmap.ru |
+
+RiskRoute tries each mirror in order and moves to the next automatically on any error.
 
 ---
 
