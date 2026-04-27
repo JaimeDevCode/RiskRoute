@@ -37,11 +37,12 @@ RiskRoute takes a `.gpx` file and tells you **what kind of terrain you'll be rid
 
 ## Features
 
-- **Zero cost** — powered by the free [OpenStreetMap Overpass API](https://overpass-api.de/). No accounts, no API keys, no billing.
+- **Zero cost by default** — powered by the free [OpenStreetMap Overpass API](https://overpass-api.de/). No accounts, no API keys, no billing required.
+- **Optional Google Roads API** — if you already have a Google Maps API key, RiskRoute can use it to recover segments that OSM couldn't classify. Completely optional and not needed for normal use.
 - **Minimal API usage** — smart point sampling reduces thousands of GPS points to hundreds, then fires **a single HTTP request** for the entire route.
 - **Custom GPX parser** — no third-party parsing library. Uses Python's built-in `xml.etree.ElementTree` and handles both GPX 1.0 and 1.1 namespaces.
 - **Custom geometry engine** — Haversine distance and point-to-segment projection implemented from scratch with only Python's `math` module. No `shapely` or `numpy` required.
-- **Mirror fallback** — automatically retries against three different Overpass mirrors if the primary server is unavailable.
+- **Mirror fallback** — automatically retries against four different Overpass mirrors if the primary server is unavailable.
 - **Flexible input** — pass the file as a CLI argument or let the app open a native file-picker dialog.
 - **SOLID architecture** — every component has a single responsibility and can be swapped or extended independently.
 - **Only 2 external dependencies** — `requests` and `colorama`. That's it.
@@ -128,6 +129,7 @@ All tuneable parameters live in [`src/config.py`](src/config.py):
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `DEBUG` | `False` | Save Overpass query and raw responses to `debug/` for troubleshooting |
+| `GOOGLE_API_KEY` | `""` | *(Optional)* Google Maps API key — see section below |
 | `SAMPLE_DISTANCE_M` | `50.0` | Metres between sampled points. Lower = more detail, more memory |
 | `SEARCH_RADIUS_M` | `25.0` | Max distance (m) from a track point to an OSM way to count as a match |
 | `BBOX_BUFFER_DEGREES` | `0.005` | ~500 m margin added around the route bounding box in the OSM query |
@@ -144,6 +146,49 @@ The default mirror order:
 | 4 | `overpass.openstreetmap.ru` | openstreetmap.ru |
 
 RiskRoute tries each mirror in order and moves to the next automatically on any error.
+
+---
+
+## Optional: Google Roads API
+
+> **This is completely optional.** RiskRoute works perfectly without it. OSM covers the vast majority of routes worldwide, including rural trails and mountain paths.
+
+### What it does
+
+Google's Roads API is used as a **second pass** after OSM classification. It only processes the points that OSM could not match to any nearby road (the *Unknown* segments). For each of those points, it asks Google whether there is a road at that location:
+
+- If Google can snap the point to a road → reclassified as **Carretera** (Road)
+- If Google cannot snap it either → remains **Desconocido** (Unknown)
+
+> **Important:** Google's Roads API **cannot** tell whether a road is paved or a dirt track. It only detects the presence of any road. This is why it is used only as a fallback for Unknown segments — OSM remains the primary and more accurate source for ROAD vs PATH classification.
+
+### When is it useful?
+
+- Routes through areas where OSM data is sparse or outdated
+- Regions where Google Maps has better local road coverage than OSM
+
+### Cost
+
+Google Roads API is **not free**. Pricing is ~$10 per 1,000 requests (each request covers up to 100 points). For a typical route, only a handful of Unknown points are re-queried, so the cost is very low — but it is not zero.
+
+| Route | Unknown points | API requests | Estimated cost |
+|-------|---------------|--------------|----------------|
+| 10 km, good OSM coverage | ~5 | 1 | ~$0.01 |
+| 50 km, sparse OSM area | ~80 | 1 | ~$0.01 |
+| 200 km, very sparse area | ~400 | 4 | ~$0.04 |
+
+### How to enable it
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/) and create a project
+2. Enable the **Roads API**
+3. Create an API key
+4. Set it in `src/config.py`:
+
+```python
+GOOGLE_API_KEY: str = "YOUR_API_KEY_HERE"
+```
+
+That's it. RiskRoute will automatically detect the key and activate the second pass.
 
 ---
 

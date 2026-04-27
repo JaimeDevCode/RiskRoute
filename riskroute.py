@@ -29,8 +29,10 @@ def main() -> None:
     from src.gpx.sampler import PointSampler
     from src.api.overpass import OverpassClient
     from src.classification.osm_classifier import OsmRoadClassifier
+    from src.classification.hybrid_classifier import HybridClassifier
     from src.analysis.route_analyzer import RouteAnalyzer
     from src.rendering.renderer import ReportRenderer
+    from src.config import GOOGLE_API_KEY
 
     # ── 1. Obtener ruta del archivo ──────────────────────────────────────────
     provider = FileInputFactory.create()
@@ -72,8 +74,15 @@ def main() -> None:
     print(f"  {len(ways):,} vías OSM obtenidas.")
 
     # ── 5. Clasificar ────────────────────────────────────────────────────────
-    print("  Clasificando tramos...")
-    classifications = OsmRoadClassifier().classify(sampled, ways)
+    google_client = None
+    if GOOGLE_API_KEY:
+        from src.api.google_roads import GoogleRoadsClient
+        google_client = GoogleRoadsClient(GOOGLE_API_KEY)
+        print("  Google Roads API habilitada — los tramos desconocidos serán re-consultados.")
+
+    print("  Clasificando tramos con OSM...")
+    classifier = HybridClassifier(OsmRoadClassifier(), google_client)
+    classifications = classifier.classify(sampled, ways)
 
     # ── 6. Analizar ──────────────────────────────────────────────────────────
     result = RouteAnalyzer().analyze(sampled, classifications, gpx_path)
